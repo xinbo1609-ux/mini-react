@@ -1,5 +1,6 @@
 import httpx
 import pytest
+
 from mini_react.llm import chat
 from mini_react.models import Message, ToolDef
 

@@ -1,5 +1,6 @@
 import pytest
 from pydantic import ValidationError
+
 from mini_react.models import Message, ToolDef, ToolResult
 
 

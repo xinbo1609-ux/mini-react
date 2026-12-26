@@ -1,5 +1,7 @@
 from typing import Any
+
 import httpx
+
 from mini_react.models import Message, ToolDef
 
 
