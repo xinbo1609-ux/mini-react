@@ -3,6 +3,7 @@ import asyncio
 
 import httpx
 
+from mini_react.agent import run_once_with_tools
 from mini_react.config import load_config
 from mini_react.llm import chat
 from mini_react.models import Message
@@ -31,11 +32,12 @@ async def run_cli(query: str, live: bool = False) -> str:
     messages = [Message(role="user", content=query)]
     if live:
         cfg = load_config()
-        data = await chat(
-            messages,
+        return await run_once_with_tools(
+            query,
             base_url=cfg.base_url,
             api_key=cfg.api_key,
             model=cfg.model,
+            verbose=True,
         )
     else:
         data = await chat(
