@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from mini_react.models import Message, ToolDef, ToolResult
+from mini_react.models import Message, ToolCall, ToolDef, ToolResult, parse_tool_calls
 
 
 # 1. 正常构造：合法数据应该能顺利创建并读取属性
@@ -41,3 +41,42 @@ def test_invalid_tool_name_raises():
 
     with pytest.raises(ValidationError):
         ToolDef(name="   ", description="全是空格")
+
+# 6. 正常解析大模型返回的 tool_calls（含 JSON 字符串 arguments）
+def test_parse_tool_calls_valid():
+    raw = [
+        {
+            "id": "call_001",
+            "type": "function",
+            "function": {
+                "name": "calculator",
+                "arguments": '{"expression": "37 * 49"}',
+            },
+        }
+    ]
+    calls = parse_tool_calls(raw)
+    assert len(calls) == 1
+    assert isinstance(calls[0], ToolCall)
+    assert calls[0].id == "call_001"
+    assert calls[0].name == "calculator"
+    assert calls[0].arguments == {"expression": "37 * 49"}
+
+
+# 7. 缺必填字段（id 为空或缺失）必须被 Pydantic 拦下
+def test_parse_tool_calls_missing_field_raises():
+    raw = [{"type": "function", "function": {"name": "calculator", "arguments": "{}"}}]
+    with pytest.raises(ValidationError):
+        parse_tool_calls(raw)
+
+
+# 8. 模型吐出残缺的坏 JSON 字符串必须抛 ValueError
+def test_parse_tool_calls_invalid_json_raises():
+    raw = [
+        {
+            "id": "call_002",
+            "type": "function",
+            "function": {"name": "calculator", "arguments": "{bad json"},
+        }
+    ]
+    with pytest.raises(ValueError):
+        parse_tool_calls(raw)

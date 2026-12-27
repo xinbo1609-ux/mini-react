@@ -19,3 +19,21 @@
 1. `calculator(expression: str) -> str`：安全四则计算器（禁止裸 `eval`，防止代码注入）
 2. `get_weather(city: str) -> str`：查城市天气（先用模拟字典或免费公开接口）
 3. `read_file(path: str) -> str`：读取本地指定目录下的文本文件（限制沙箱路径，防止越权读系统敏感文件）
+
+
+
+## W2（2026-12-29 → 2027-01-04）Function Calling 协议打通复盘（提前于 12.27 完成）
+
+### 1. 本周真实产出
+- `src/mini_react/config.py` + `.env.example`：用 Pydantic 集中管理 `.env` 配置，真密钥不入 Git。
+- `src/mini_react/models.py`：新增 `ToolCall` 与 `parse_tool_calls()`，完成 `arguments` JSON 字符串安全解析（区分 `TypeError` 与 `ValueError`）。
+- `src/mini_react/tools.py`：基于 `ast` 抽象语法树手写安全四则计算器 `calculate()`（拦截恶意代码注入）与 `CALCULATOR_TOOL` JSON Schema。
+- `src/mini_react/agent.py`：实现单轮工具调用闭环 `run_once_with_tools()`，接入 `cli.py --live`，已通过真实 DeepSeek 跑通 `37 * 49 -> 1813`。
+- 测试与体检：`uv run ruff check .` 全过，`uv run pytest -q` 13 passed。
+
+### 2. 本周关键收获
+- 彻底打通 Function Calling 两轮通信协议：存 `assistant(tool_calls)` → 本地执行工具 → 填 `role="tool"` 带 `tool_call_id` 回传。
+- 工具报错不崩程序，而是转成可读错误字符串还给模型。
+
+### 3. 下周（W3）唯一最重要的目标
+- 在 `agent.py` 中把单轮调用升级为带 `max_steps` 上限的多轮 ReAct 循环，并配齐 `ToolRegistry`（`calculator` + `read_file` + `get_weather` 三个工具）。

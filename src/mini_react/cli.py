@@ -1,10 +1,10 @@
 import argparse
 import asyncio
-import os
 
 import httpx
-from dotenv import load_dotenv
 
+from mini_react.agent import run_once_with_tools
+from mini_react.config import load_config
 from mini_react.llm import chat
 from mini_react.models import Message
 
@@ -31,12 +31,13 @@ def _build_mock_transport(query: str) -> httpx.MockTransport:
 async def run_cli(query: str, live: bool = False) -> str:
     messages = [Message(role="user", content=query)]
     if live:
-        load_dotenv()
-        data = await chat(
-            messages,
-            base_url=os.getenv("OPENAI_BASE_URL", "https://api.deepseek.com/v1"),
-            api_key=os.getenv("OPENAI_API_KEY", ""),
-            model=os.getenv("OPENAI_MODEL", "deepseek-chat"),
+        cfg = load_config()
+        return await run_once_with_tools(
+            query,
+            base_url=cfg.base_url,
+            api_key=cfg.api_key,
+            model=cfg.model,
+            verbose=True,
         )
     else:
         data = await chat(
