@@ -37,3 +37,19 @@
 
 ### 3. 下周（W3）唯一最重要的目标
 - 在 `agent.py` 中把单轮调用升级为带 `max_steps` 上限的多轮 ReAct 循环，并配齐 `ToolRegistry`（`calculator` + `read_file` + `get_weather` 三个工具）。
+
+
+## W3（2026-12-29 提前完成）手写 `mini-react` 核心多轮循环复盘
+
+### 1. 本周真实产出
+- `src/mini_react/tools.py` + `tests/test_tools.py`：实现 `ToolRegistry` 统一工具注册表，配齐 `calculator`、`read_file`（`resolve()` + `is_relative_to()` 沙箱防路径穿越）、`get_weather` 三把工具。
+- `src/mini_react/agent.py` + `src/mini_react/cli.py`：实现多轮 ReAct 状态机 `run_agent()`，内置 `max_steps=8` 熔断上限、异常捕获转字符串回传、超 2000 字符截断保护、步骤与毫秒耗时日志。
+- `tests/test_agent.py`：新增多步串联、除零报错自纠、未知工具与截断、超步数熔断 4 组离线集成测试。
+- 测试与实测：`uv run ruff check .` 全过，`uv run pytest -q` 21 passed；`--live` 真实跑通 `read_file(bill.txt) + get_weather(北京) -> calculator(37*49)` 3 步串联。
+
+### 2. 本周关键收获
+- 彻底理解 ReAct 循环底层本质：没有框架魔法，就是 `for step in range(1, max_steps + 1)` 配合 `role="assistant"` 派工单与 `role="tool"` 回执的不断追加与重问。
+- 建立了真实工程的 4 道护城河思维：沙箱防越权、异常不崩溃、超长结果截断、步数上限熔断。
+
+### 3. 下周（W4）唯一最重要的目标
+- 精读 ReAct 原论文（`arXiv:2210.03629`），写 1 页 `docs/paper_react.md` 对比笔记，完善 `README.md`，完成阶段 0 面试 5 题脱稿口述验收。
