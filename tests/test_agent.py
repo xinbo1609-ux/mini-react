@@ -90,7 +90,7 @@ async def test_run_agent_multi_step_read_and_calculate(tmp_path: Path):
         body = json.loads(request.content.decode("utf-8"))
 
         if step == 1:
-            assert len(body["tools"]) == 3
+            assert len(body["tools"]) == 4
             return httpx.Response(
                 200,
                 json={
@@ -370,3 +370,86 @@ async def test_run_agent_stops_at_max_steps(tmp_path: Path):
     )
     assert calls == 3
     assert "最大推理步数上限（3 步）" in reply
+
+
+async def test_run_agent_persists_preference_and_history_across_sessions(tmp_path: Path):
+    profile_path = tmp_path / "profile.json"
+    history_path = tmp_path / "history.json"
+    registry = create_default_registry(sandbox_dir=tmp_path, profile_path=profile_path)
+
+    # 会话 1：用户告知偏好，模型调用 remember_preference 保存
+    s1_step = 0
+
+    def session1_handler(request: httpx.Request) -> httpx.Response:
+        nonlocal s1_step
+        s1_step += 1
+        if s1_step == 1:
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "role": "assistant",
+                                "content": "我来记住你的输出偏好。",
+                                "tool_calls": [
+                                    {
+                                        "id": "call_pref",
+                                        "type": "function",
+                                        "function": {
+                                            "name": "remember_preference",
+                                            "arguments": '{"key": "输出格式", "value": "偏好表格输出"}',
+                                        },
+                                    }
+                                ],
+                            }
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"role": "assistant", "content": "好的，以后都会用表格输出。"}}]},
+        )
+
+    reply1 = await run_agent(
+        "请记住以后回答都使用表格输出",
+        base_url="https://mock.api/v1",
+        api_key="test-key",
+        model="deepseek-chat",
+        registry=registry,
+        use_memory=True,
+        profile_path=profile_path,
+        history_path=history_path,
+        transport=httpx.MockTransport(session1_handler),
+    )
+    assert "表格输出" in reply1
+
+    # 会话 2：模拟重启后重新调用 run_agent，验证偏好已自动注入 system prompt，且历史对话已带入
+    captured_messages: list[dict] = []
+
+    def session2_handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        captured_messages.extend(body["messages"])
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"role": "assistant", "content": "| 城市 | 天气 |\n| 北京 | 晴 |"}}]},
+        )
+
+    reply2 = await run_agent(
+        "汇报北京天气",
+        base_url="https://mock.api/v1",
+        api_key="test-key",
+        model="deepseek-chat",
+        registry=create_default_registry(sandbox_dir=tmp_path, profile_path=profile_path),
+        use_memory=True,
+        profile_path=profile_path,
+        history_path=history_path,
+        transport=httpx.MockTransport(session2_handler),
+    )
+    assert "| 城市 | 天气 |" in reply2
+    system_prompts = [m["content"] for m in captured_messages if m["role"] == "system"]
+    assert any("偏好表格输出" in text for text in system_prompts)
+    user_history = [m["content"] for m in captured_messages if m["role"] == "user"]
+    assert "请记住以后回答都使用表格输出" in user_history
+    assert "汇报北京天气" in user_history

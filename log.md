@@ -53,3 +53,24 @@
 
 ### 3. 下周（W4）唯一最重要的目标
 - 精读 ReAct 原论文（`arXiv:2210.03629`），写 1 页 `docs/paper_react.md` 对比笔记，完善 `README.md`，完成阶段 0 面试 5 题脱稿口述验收。
+
+
+## W4（阶段 0 收官）ReAct 论文精读与门面完善复盘
+
+### 1. 本周真实产出
+- `docs/paper_react.md`：精读 ReAct（`arXiv:2210.03629`），梳理 CoT vs Act-only vs ReAct 对比、$\hat{\mathcal{A}} = \mathcal{A} \cup \mathcal{L}$ 与上下文账本 $c_t$，总结工程升级点（原生 Function Calling、`max_steps=8`、`2000` 字符截断、沙箱隔离）。
+- `README.md`：升级为 `v0.1.0` 完整工程说明，补齐 Mermaid 架构图、运行示例与 Known Limitations。
+- 阶段 0 自测面试 5 题通关（修正了 `eval()` 防代码注入原因与 `tool_call_id` 并发对账细节）。
+
+
+## W5（阶段 1 起步）记忆系统 `memory/` 开发复盘
+
+### 1. 本周真实产出
+- `docs/paper_memgpt.md`：精读 MemGPT（`arXiv:2310.08560`）与 `hello-agents` 第 4 / 8 章，建立「Main Context（内存） vs External Context（硬盘）」两级记忆模型。
+- `src/mini_react/memory/profile.py`：实现 `UserProfile`、`profile.json` 读写与 `format_profile_prompt()` 系统提示注入（`max_chars=600` 限制）。
+- `src/mini_react/memory/summarize.py`：实现按 `user` 轮次边界切分的 `compress_history()`（保留最近 6 轮，超轮次自动压缩摘要并支持在线 LLM / 离线规则降级）与 `reset_memory()`。
+- `src/mini_react/tools.py` + `agent.py` + `cli.py`：新增 `remember_preference` 工具、`use_memory` 跨会话持久化接入以及 `--reset-memory` 命令。
+- `tests/test_memory.py` + `tests/test_agent.py`：新增记忆单测与跨会话集成测试，`uv run ruff check .` 全过，`uv run pytest -q` **29 passed**。
+
+### 2. 下周（W6）唯一最重要的目标
+- 切分支 `feat/rag`，实现 PDF 按页切块、`BM25 + 向量余弦 + RRF` 混合检索、结构化 `Citation` 与 `cite_check` 引用防幻觉核验。

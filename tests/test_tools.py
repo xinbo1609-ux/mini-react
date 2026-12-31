@@ -3,10 +3,24 @@ from pathlib import Path
 from mini_react.tools import create_default_registry
 
 
-def test_registry_definitions_has_three_tools(tmp_path: Path):
-    registry = create_default_registry(sandbox_dir=tmp_path)
+def test_registry_definitions_has_four_tools(tmp_path: Path):
+    registry = create_default_registry(
+        sandbox_dir=tmp_path,
+        profile_path=tmp_path / "profile.json",
+    )
     names = [tool.name for tool in registry.definitions()]
-    assert names == ["calculator", "read_file", "get_weather"]
+    assert names == ["calculator", "read_file", "get_weather", "remember_preference"]
+
+
+def test_remember_preference_tool(tmp_path: Path):
+    profile_path = tmp_path / "profile.json"
+    registry = create_default_registry(sandbox_dir=tmp_path, profile_path=profile_path)
+    out = registry.execute(
+        "remember_preference",
+        {"key": "输出格式", "value": "偏好表格输出"},
+    )
+    assert "偏好表格输出" in out
+    assert "偏好表格输出" in profile_path.read_text(encoding="utf-8")
 
 
 def test_registry_calculator_and_error_handling(tmp_path: Path):
