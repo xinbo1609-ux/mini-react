@@ -1,9 +1,19 @@
 import time
+from pathlib import Path
 from typing import Any
 
 import httpx
 
 from mini_react.llm import chat
+from mini_react.memory import (
+    DEFAULT_HISTORY_PATH,
+    DEFAULT_PROFILE_PATH,
+    compress_history,
+    format_profile_prompt,
+    load_history,
+    load_profile,
+    save_history,
+)
 from mini_react.models import Message, ToolResult, parse_tool_calls
 from mini_react.tools import (
     CALCULATOR_TOOL,
@@ -98,12 +108,27 @@ async def run_agent(
     registry: ToolRegistry | None = None,
     max_steps: int = 8,
     max_obs_chars: int = 2000,
+    use_memory: bool = False,
+    profile_path: Path = DEFAULT_PROFILE_PATH,
+    history_path: Path = DEFAULT_HISTORY_PATH,
+    keep_turns: int = 6,
     transport: httpx.AsyncBaseTransport | None = None,
     verbose: bool = False,
 ) -> str:
-    active_registry = registry or create_default_registry()
+    active_registry = registry or create_default_registry(profile_path=profile_path)
     tools = active_registry.definitions()
-    messages: list[Message] = [Message(role="user", content=query)]
+
+    history_dialog: list[Message] = []
+    history_summary = ""
+    messages: list[Message] = []
+    if use_memory:
+        profile_prompt = format_profile_prompt(load_profile(profile_path))
+        if profile_prompt:
+            messages.append(Message(role="system", content=profile_prompt))
+        loaded_msgs, history_summary = load_history(history_path)
+        history_dialog = [m for m in loaded_msgs if m.role != "system"]
+        messages.extend(loaded_msgs)
+    messages.append(Message(role="user", content=query))
 
     for step in range(1, max_steps + 1):
         resp = await chat(
@@ -119,9 +144,26 @@ async def run_agent(
         calls = parse_tool_calls(assistant_msg.get("tool_calls"))
 
         if not calls:
+            answer = thought or ""
             if verbose:
                 print(f"[Step {step}] 已得到最终答案，结束循环。")
-            return thought or ""
+            if use_memory:
+                updated = [
+                    *history_dialog,
+                    Message(role="user", content=query),
+                    Message(role="assistant", content=answer),
+                ]
+                compressed, new_summary = await compress_history(
+                    updated,
+                    keep_turns=keep_turns,
+                    existing_summary=history_summary,
+                    use_llm=transport is None and bool(api_key),
+                    base_url=base_url,
+                    api_key=api_key,
+                    model=model,
+                )
+                save_history(compressed, new_summary, path=history_path)
+            return answer
 
         # 1. 先记账：把模型返回的 assistant 派工单原样存入历史
         messages.append(

@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from mini_react.memory.profile import DEFAULT_PROFILE_PATH, update_preference
 from mini_react.models import ToolDef
 
 _BIN_OPS: dict[type[ast.operator], Callable[[float, float], float]] = {
@@ -119,6 +120,28 @@ WEATHER_TOOL = ToolDef(
     },
 )
 
+SAVE_PREFERENCE_TOOL = ToolDef(
+    name="remember_preference",
+    description=(
+        "保存用户的长期偏好或习惯（如输出格式、语言风格），以便跨会话记住。"
+        "当用户表达'以后都...'、'请记住...'、'我偏好...'时调用。"
+    ),
+    parameters={
+        "type": "object",
+        "properties": {
+            "key": {
+                "type": "string",
+                "description": "偏好类别，例如 '输出格式'、'语言风格'",
+            },
+            "value": {
+                "type": "string",
+                "description": "偏好内容，例如 '使用 Markdown 表格输出'",
+            },
+        },
+        "required": ["key", "value"],
+    },
+)
+
 
 class ToolRegistry:
     def __init__(self) -> None:
@@ -142,13 +165,21 @@ class ToolRegistry:
             return f"Error: {e}"
 
 
-def create_default_registry(sandbox_dir: Path | str = "sandbox") -> ToolRegistry:
+def create_default_registry(
+    sandbox_dir: Path | str = "sandbox",
+    profile_path: Path = DEFAULT_PROFILE_PATH,
+) -> ToolRegistry:
     registry = ToolRegistry()
     registry.register(CALCULATOR_TOOL, calculate)
 
     def _read_from_sandbox(path: str) -> str:
         return read_file(path, sandbox_dir=sandbox_dir)
 
+    def _remember_preference(key: str, value: str) -> str:
+        update_preference(key, value, path=profile_path)
+        return f"已记住长期偏好：{key} = {value}"
+
     registry.register(READ_FILE_TOOL, _read_from_sandbox)
     registry.register(WEATHER_TOOL, get_weather)
+    registry.register(SAVE_PREFERENCE_TOOL, _remember_preference)
     return registry
